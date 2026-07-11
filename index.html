@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Business Card</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            transition: background-image 0.5s ease;
+        }
+
+        /* ===== LOADER ===== */
+        #loader-wrapper {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .door {
+            position: absolute;
+            top: 0;
+            width: 50%;
+            height: 100%;
+            background-color: #1a1a1a;
+            transition: transform 0.75s cubic-bezier(0.77, 0, 0.175, 1);
+            z-index: 1001;
+        }
+
+        .door-left  { left: 0;  border-right: 1px solid #333; }
+        .door-right { right: 0; border-left:  1px solid #333; }
+
+        .welcome-text {
+            position: absolute;
+            z-index: 1002;
+            color: #fff;
+            font-size: 32px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 5px;
+            transition: opacity 0.4s ease;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        .welcome-text span {
+            display: block;
+            font-size: 12px;
+            font-weight: normal;
+            letter-spacing: 2px;
+            margin-top: 10px;
+            color: #aaa;
+        }
+
+        /* Animated dots */
+        .dots-anim::after {
+            content: '';
+            display: inline-block;
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+        @keyframes dots {
+            0%   { content: ''; }
+            25%  { content: '.'; }
+            50%  { content: '..'; }
+            75%  { content: '...'; }
+            100% { content: ''; }
+        }
+
+        /* Opened state */
+        .loaded .door-left  { transform: translateX(-100%); }
+        .loaded .door-right { transform: translateX(100%);  }
+        .loaded .welcome-text { opacity: 0; }
+        .loaded#loader-wrapper {
+            visibility: hidden;
+            transition: visibility 0s 0.75s;
+        }
+
+        /* ===== CARD ===== */
+        .card {
+            width: 100%;
+            max-width: 400px;
+            background-color: #e3e9ff;
+            min-height: 100vh;
+            position: relative;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            scrollbar-width: none;
+            padding-bottom: 60px;
+        }
+        .card::-webkit-scrollbar { display: none; }
+
+        /* ===== BANNER ===== */
+        .banner {
+            width: 100%;
+            min-height: 180px;
+            background-size: cover;
+            background-position: center;
+            position: relative;
+            overflow: hidden;
+            flex-shrink: 0;
+            background-color: #ddd;
+            transition: background-image 0.4s ease;
+        }
+
+        /* Skeleton shimmer on banner while image loads */
+        .banner.loading {
+            background: linear-gradient(90deg, #d0d0d0 25%, #e8e8e8 50%, #d0d0d0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.2s infinite;
+        }
+        @keyframes shimmer {
+            0%   { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        .banner::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -150%;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(to right,
+                rgba(255,255,255,0) 0%,
+                rgba(255,255,255,0.4) 50%,
+                rgba(255,255,255,0) 100%);
+            transform: skewX(-25deg);
+            animation: shine-banner 10s infinite;
+            pointer-events: none;
+        }
+        @keyframes shine-banner {
+            0%   { left: -150%; }
+            20%  { left: 150%; }
+            100% { left: 150%; }
+        }
+
+        /* ===== PROFILE PIC ===== */
+        .profile-container {
+            margin-top: -60px;
+            z-index: 5;
+        }
+
+        .profile-pic {
+            width: 120px;
+            height: 120px;
+            background-color: #fff;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 5px solid #e3e9ff;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        /* Skeleton shimmer on profile pic */
+        .profile-pic.loading {
+            background: linear-gradient(90deg, #d0d0d0 25%, #e8e8e8 50%, #d0d0d0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.2s infinite;
+        }
+
+        .profile-pic img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+        .profile-pic img.visible { opacity: 1; }
+
+        /* ===== INFO ===== */
+        .info {
+            text-align: center;
+            padding: 15px;
+            width: 100%;
+        }
+
+        .name {
+            font-size: 24px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .description {
+            font-size: 13px;
+            color: #555;
+            line-height: 1.4;
+            max-width: 300px;
+            margin: 0 auto;
+        }
+
+        /* ===== SAVE BUTTON ===== */
+        .save-btn {
+            background-color: #0056ff;
+            color: white;
+            padding: 12px 0;
+            border-radius: 40px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 16px;
+            margin: 10px 0 20px;
+            width: 85%;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0, 86, 255, 0.3);
+            display: block;
+            cursor: pointer;
+            border: none;
+        }
+
+        /* ===== ICON GRID ===== */
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            width: 90%;
+            padding-bottom: 20px;
+        }
+
+        .icon-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-decoration: none;
+        }
+
+        .icon-box {
+            width: 60px;
+            height: 60px;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 26px;
+            margin-bottom: 6px;
+        }
+
+        .icon-label {
+            font-size: 11px;
+            color: #444;
+            font-weight: 600;
+        }
+
+        .fb-bg   { background-color: #1877F2; }
+        .ig-bg   { background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%); }
+        .tk-bg   { background-color: #000000; }
+        .yt-bg   { background-color: #FF0000; }
+        .wa-bg   { background-color: #25D366; }
+        .ms-bg   { background-color: #0084FF; }
+        .tg-bg   { background-color: #26A5E4; }
+        .x-bg    { background-color: #000000; }
+        .li-bg   { background-color: #0077B5; }
+        .mail-bg { background-color: #EA4335; }
+
+        .extra-space { height: 40px; width: 100%; }
+    </style>
+</head>
+<body>
+
+    <div id="loader-wrapper">
+        <div class="door door-left"></div>
+        <div class="welcome-text">
+            WELCOME
+            <span id="load-msg" class="dots-anim">Loading Data</span>
+        </div>
+        <div class="door door-right"></div>
+    </div>
+
+    <div class="card" id="businessCard">
+        <div class="banner loading" id="bannerImage"></div>
+
+        <div class="profile-container">
+            <div class="profile-pic loading" id="profilePic"></div>
+        </div>
+
+        <div class="info">
+            <div class="name" id="displayName">...</div>
+            <div class="description" id="displayBio">...</div>
+        </div>
+
+        <button class="save-btn" id="saveBtn">Save Contact</button>
+
+        <div class="icon-grid" id="iconGrid"></div>
+
+        <div class="extra-space"></div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+    <script>
+        const SOCIAL_LINKS = [
+            { id: 'fb-p',    label: 'FB Profile', icon: 'fa-brands fa-facebook-f',         bgClass: 'fb-bg'   },
+            { id: 'fb-page', label: 'FB Page',     icon: 'fa-solid fa-flag',                bgClass: 'fb-bg'   },
+            { id: 'ig',      label: 'Instagram',   icon: 'fa-brands fa-instagram',          bgClass: 'ig-bg'   },
+            { id: 'tt',      label: 'TikTok',      icon: 'fa-brands fa-tiktok',             bgClass: 'tk-bg'   },
+            { id: 'yt',      label: 'YouTube',     icon: 'fa-brands fa-youtube',            bgClass: 'yt-bg'   },
+            { id: 'wa',      label: 'WhatsApp',    icon: 'fa-brands fa-whatsapp',           bgClass: 'wa-bg'   },
+            { id: 'msn',     label: 'Messenger',   icon: 'fa-brands fa-facebook-messenger', bgClass: 'ms-bg'   },
+            { id: 'tg',      label: 'Telegram',    icon: 'fa-brands fa-telegram',           bgClass: 'tg-bg'   },
+            { id: 'x',       label: 'X',           icon: 'fa-solid fa-x',                   bgClass: 'x-bg'    },
+            { id: 'li',      label: 'LinkedIn',    icon: 'fa-brands fa-linkedin-in',        bgClass: 'li-bg'   },
+            { id: 'mail',    label: 'Email',       icon: 'fa-regular fa-envelope',          bgClass: 'mail-bg' }
+        ];
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCoF2QhKJrDM4GwONEmxlFQg61QKqNJvGY",
+            authDomain: "ifjal-web.firebaseapp.com",
+            projectId: "ifjal-web",
+            storageBucket: "ifjal-web.firebasestorage.app",
+            messagingSenderId: "36941594830",
+            appId: "1:36941594830:web:ec48470d05ddb316bdd09f",
+            measurementId: "G-PRS4J12WY3"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        let profileDone = false;
+        let linksDone   = false;
+        let isOpened    = false;
+
+        /* ============ ডিভাইসের নাম বের করার ফাংশন ============ */
+        function getDeviceInfo() {
+            const ua = navigator.userAgent;
+            const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(ua);
+            
+            let deviceName = 'Unknown Device';
+            let deviceType = isMobile ? 'Mobile' : 'Desktop';
+            
+            if (isMobile) {
+                if (/iPhone/i.test(ua)) {
+                    deviceName = 'iPhone';
+                    if (/iPhone 14|iPhone 15/i.test(ua)) {
+                        if (/iPhone 15 Pro Max/i.test(ua)) deviceName = 'iPhone 15 Pro Max';
+                        else if (/iPhone 15 Pro/i.test(ua)) deviceName = 'iPhone 15 Pro';
+                        else if (/iPhone 15 Plus/i.test(ua)) deviceName = 'iPhone 15 Plus';
+                        else if (/iPhone 15/i.test(ua)) deviceName = 'iPhone 15';
+                        else if (/iPhone 14 Pro Max/i.test(ua)) deviceName = 'iPhone 14 Pro Max';
+                        else if (/iPhone 14 Pro/i.test(ua)) deviceName = 'iPhone 14 Pro';
+                        else if (/iPhone 14 Plus/i.test(ua)) deviceName = 'iPhone 14 Plus';
+                        else if (/iPhone 14/i.test(ua)) deviceName = 'iPhone 14';
+                        else if (/iPhone 13 Pro Max/i.test(ua)) deviceName = 'iPhone 13 Pro Max';
+                        else if (/iPhone 13 Pro/i.test(ua)) deviceName = 'iPhone 13 Pro';
+                        else if (/iPhone 13/i.test(ua)) deviceName = 'iPhone 13';
+                        else if (/iPhone 12 Pro Max/i.test(ua)) deviceName = 'iPhone 12 Pro Max';
+                        else if (/iPhone 12 Pro/i.test(ua)) deviceName = 'iPhone 12 Pro';
+                        else if (/iPhone 12/i.test(ua)) deviceName = 'iPhone 12';
+                        else if (/iPhone SE/i.test(ua)) deviceName = 'iPhone SE';
+                        else if (/iPhone 11 Pro Max/i.test(ua)) deviceName = 'iPhone 11 Pro Max';
+                        else if (/iPhone 11 Pro/i.test(ua)) deviceName = 'iPhone 11 Pro';
+                        else if (/iPhone 11/i.test(ua)) deviceName = 'iPhone 11';
+                    }
+                }
+                else if (/SM-|Samsung/i.test(ua)) {
+                    if (/S24|SM-S92/i.test(ua)) deviceName = 'Samsung Galaxy S24';
+                    else if (/S23|SM-S91/i.test(ua)) deviceName = 'Samsung Galaxy S23';
+                    else if (/S22|SM-S90/i.test(ua)) deviceName = 'Samsung Galaxy S22';
+                    else if (/S21|SM-G99/i.test(ua)) deviceName = 'Samsung Galaxy S21';
+                    else if (/S20|SM-G98/i.test(ua)) deviceName = 'Samsung Galaxy S20';
+                    else if (/Note20|SM-N98/i.test(ua)) deviceName = 'Samsung Galaxy Note20';
+                    else if (/Z Fold|SM-F9/i.test(ua)) deviceName = 'Samsung Galaxy Z Fold';
+                    else if (/Z Flip|SM-F7/i.test(ua)) deviceName = 'Samsung Galaxy Z Flip';
+                    else if (/A5[34]|SM-A5/i.test(ua)) deviceName = 'Samsung Galaxy A5x';
+                    else if (/A3[34]|SM-A3/i.test(ua)) deviceName = 'Samsung Galaxy A3x';
+                    else deviceName = 'Samsung Galaxy';
+                }
+                else if (/OnePlus/i.test(ua)) {
+                    if (/OnePlus 12/i.test(ua)) deviceName = 'OnePlus 12';
+                    else if (/OnePlus 11/i.test(ua)) deviceName = 'OnePlus 11';
+                    else if (/OnePlus 10/i.test(ua)) deviceName = 'OnePlus 10';
+                    else if (/OnePlus 9/i.test(ua)) deviceName = 'OnePlus 9';
+                    else if (/OnePlus 8/i.test(ua)) deviceName = 'OnePlus 8';
+                    else if (/OnePlus 7/i.test(ua)) deviceName = 'OnePlus 7';
+                    else if (/OnePlus 6/i.test(ua)) deviceName = 'OnePlus 6';
+                    else if (/OnePlus Nord/i.test(ua)) deviceName = 'OnePlus Nord';
+                    else deviceName = 'OnePlus';
+                }
+                else if (/Xiaomi|Redmi|POCO/i.test(ua)) {
+                    if (/Xiaomi 14/i.test(ua)) deviceName = 'Xiaomi 14';
+                    else if (/Xiaomi 13/i.test(ua)) deviceName = 'Xiaomi 13';
+                    else if (/Xiaomi 12/i.test(ua)) deviceName = 'Xiaomi 12';
+                    else if (/Xiaomi 11/i.test(ua)) deviceName = 'Xiaomi 11';
+                    else if (/Redmi Note 13/i.test(ua)) deviceName = 'Redmi Note 13';
+                    else if (/Redmi Note 12/i.test(ua)) deviceName = 'Redmi Note 12';
+                    else if (/Redmi Note 11/i.test(ua)) deviceName = 'Redmi Note 11';
+                    else if (/POCO F5/i.test(ua)) deviceName = 'POCO F5';
+                    else if (/POCO X5/i.test(ua)) deviceName = 'POCO X5';
+                    else if (/POCO M5/i.test(ua)) deviceName = 'POCO M5';
+                    else deviceName = 'Xiaomi';
+                }
+                else if (/Pixel/i.test(ua)) {
+                    if (/Pixel 8/i.test(ua)) deviceName = 'Google Pixel 8';
+                    else if (/Pixel 7/i.test(ua)) deviceName = 'Google Pixel 7';
+                    else if (/Pixel 6/i.test(ua)) deviceName = 'Google Pixel 6';
+                    else if (/Pixel 5/i.test(ua)) deviceName = 'Google Pixel 5';
+                    else if (/Pixel 4/i.test(ua)) deviceName = 'Google Pixel 4';
+                    else deviceName = 'Google Pixel';
+                }
+                else if (/OPPO/i.test(ua)) {
+                    if (/Find X/i.test(ua)) deviceName = 'OPPO Find X';
+                    else if (/Reno/i.test(ua)) deviceName = 'OPPO Reno';
+                    else deviceName = 'OPPO';
+                }
+                else if (/vivo/i.test(ua)) {
+                    if (/V[2-3]0/i.test(ua)) deviceName = 'vivo V-series';
+                    else if (/X[0-9]{2}/i.test(ua)) deviceName = 'vivo X-series';
+                    else deviceName = 'vivo';
+                }
+                else if (/Nokia/i.test(ua)) {
+                    deviceName = 'Nokia';
+                }
+                else if (/Huawei/i.test(ua)) {
+                    if (/P[0-9]{2}/i.test(ua)) deviceName = 'Huawei P-series';
+                    else if (/Mate/i.test(ua)) deviceName = 'Huawei Mate';
+                    else deviceName = 'Huawei';
+                }
+                else if (/Realme/i.test(ua)) {
+                    if (/GT/i.test(ua)) deviceName = 'Realme GT';
+                    else deviceName = 'Realme';
+                }
+                else if (/Nothing/i.test(ua)) {
+                    deviceName = 'Nothing Phone';
+                }
+                else if (/ASUS/i.test(ua)) {
+                    if (/ZenFone/i.test(ua)) deviceName = 'ASUS ZenFone';
+                    else if (/ROG/i.test(ua)) deviceName = 'ASUS ROG Phone';
+                    else deviceName = 'ASUS';
+                }
+                else if (/Motorola/i.test(ua)) {
+                    deviceName = 'Motorola';
+                }
+                else if (/Android/i.test(ua)) {
+                    deviceName = 'Android Phone';
+                } else {
+                    deviceName = 'Mobile Device';
+                }
+            } else {
+                if (/Macintosh|Mac OS X/i.test(ua)) {
+                    deviceName = 'Mac';
+                } else if (/Windows/i.test(ua)) {
+                    if (/Windows NT 10.0/i.test(ua)) deviceName = 'Windows 10/11';
+                    else if (/Windows NT 6.3/i.test(ua)) deviceName = 'Windows 8.1';
+                    else if (/Windows NT 6.2/i.test(ua)) deviceName = 'Windows 8';
+                    else if (/Windows NT 6.1/i.test(ua)) deviceName = 'Windows 7';
+                    else deviceName = 'Windows PC';
+                } else if (/Linux/i.test(ua)) {
+                    deviceName = 'Linux';
+                } else {
+                    deviceName = 'Desktop Computer';
+                }
+            }
+            
+            return {
+                type: deviceType,
+                deviceName: deviceName,
+                userAgent: ua
+            };
+        }
+
+        /* ── প্রতিটা ভিজিটরের জন্য একটা ইউনিক আইডি (Session Storage ব্যবহার করে) ── */
+        function getOrCreateVisitorId() {
+            let visitorId = sessionStorage.getItem('visitorId');
+            if (!visitorId) {
+                if (window.crypto && crypto.randomUUID) {
+                    visitorId = crypto.randomUUID();
+                } else {
+                    visitorId = 'v_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+                }
+                sessionStorage.setItem('visitorId', visitorId);
+            }
+            return visitorId;
+        }
+        const VISITOR_ID = getOrCreateVisitorId();
+
+        function hasVisitRecordedInSession() {
+            return sessionStorage.getItem('visitRecorded') === 'true';
+        }
+
+        function markVisitRecordedInSession() {
+            sessionStorage.setItem('visitRecorded', 'true');
+        }
+
+        function openDoors() {
+            if (profileDone && linksDone && !isOpened) {
+                isOpened = true;
+                const msg = document.getElementById('load-msg');
+                msg.classList.remove('dots-anim');
+                msg.textContent = 'Ready!';
+                document.getElementById('loader-wrapper').classList.add('loaded');
+            }
+        }
+
+        /* FIX: url না থাকলে বা ছবি লোড ব্যর্থ হলে শিমার/লোডিং স্টেট আটকে থাকবে না */
+        function loadBannerImage(url) {
+            const banner = document.getElementById('bannerImage');
+            if (!url) { banner.classList.remove('loading'); return; }
+            const img = new Image();
+            img.src = url;
+            img.onload = () => {
+                banner.style.backgroundImage = `url('${url}')`;
+                banner.classList.remove('loading');
+            };
+            img.onerror = () => banner.classList.remove('loading');
+        }
+
+        function loadProfileImage(url) {
+            const picEl = document.getElementById('profilePic');
+            if (!url) { picEl.classList.remove('loading'); return; }
+            const img = new Image();
+            img.src = url;
+            img.onload = () => {
+                picEl.classList.remove('loading');
+                img.className = 'visible';
+                picEl.innerHTML = '';
+                picEl.appendChild(img);
+            };
+            img.onerror = () => picEl.classList.remove('loading');
+        }
+
+        function loadBgImage(url) {
+            if (!url) return;
+            const img = new Image();
+            img.src = url;
+            img.onload = () => {
+                document.body.style.backgroundImage = `url('${url}')`;
+            };
+        }
+
+        function buildHref(link, val) {
+            if (!val || val === '#') return '#';
+            if (link.id === 'wa') {
+                if (val.startsWith('http')) return val;
+                return `https://wa.me/${val.replace(/[^0-9]/g, '')}`;
+            }
+            if (link.id === 'tg') {
+                if (val.startsWith('http')) return val;
+                if (val.startsWith('+') || /^\d/.test(val))
+                    return `https://t.me/${val.replace(/[^0-9+]/g, '')}`;
+                return `https://t.me/${val.replace('@', '')}`;
+            }
+            if (link.id === 'tt') {
+                if (val.startsWith('http')) return val;
+                return `https://www.tiktok.com/@${val.replace('@', '')}`;
+            }
+            if (link.id === 'mail') {
+                if (val.startsWith('mailto:') || val.startsWith('http')) return val;
+                return `mailto:${val}`;
+            }
+            return val.startsWith('http') ? val : '#';
+        }
+
+        /* ============ FIX: Analytics এখন একটা বড় array-এর বদলে
+           আলাদা আলাদা ছোট ডকুমেন্ট (subcollection) হিসেবে সেভ হয়।
+           এতে করে ভবিষ্যতে ভিজিটর যত বাড়ুক, ডকুমেন্ট সাইজ লিমিট (1MB)
+           বা লেখার সময় কনফ্লিক্টের সমস্যা হবে না। ============ */
+        function recordEvent(collectionName, entry) {
+            db.collection('card_data').doc('analytics').collection(collectionName)
+              .add(entry)
+              .catch(e => console.error("Analytics error:", e));
+        }
+
+        function recordClick(label, type) {
+            const deviceInfo = getDeviceInfo();
+            recordEvent('clicks', {
+                visitorId: VISITOR_ID,
+                label,
+                type,
+                device: deviceInfo.type,
+                deviceInfo: deviceInfo,
+                time: Date.now()
+            });
+        }
+
+        function recordVisit() {
+            if (hasVisitRecordedInSession()) {
+                console.log('Visit already recorded in this session, skipping...');
+                return;
+            }
+
+            const deviceInfo = getDeviceInfo();
+            recordEvent('visits', {
+                visitorId: VISITOR_ID,
+                device: deviceInfo.type,
+                deviceInfo: deviceInfo,
+                time: Date.now()
+            });
+
+            markVisitRecordedInSession();
+            console.log('Visit recorded successfully!');
+        }
+
+        function downloadVCF(name, phone) {
+            if (!phone) {
+                alert("No phone number found!");
+                return;
+            }
+            const vcard = `BEGIN:VCARD
+VERSION:3.0
+FN:${name}
+TEL;TYPE=CELL:${phone}
+END:VCARD`;
+
+            const blob = new Blob([vcard], { type: "text/vcard" });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${name.replace(/\s+/g, '_')}.vcf`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+        }
+
+        function listenToCardData() {
+            recordVisit();
+
+            db.collection('card_data').doc('profile').onSnapshot(doc => {
+                if (!doc.exists) return;
+                const data = doc.data();
+
+                document.getElementById('displayName').textContent = data.name || 'Your Name';
+                document.getElementById('displayBio').textContent  = data.bio  || '';
+
+                const saveBtn = document.getElementById('saveBtn');
+                saveBtn.textContent = data.save_text || 'Save Contact';
+                
+                saveBtn.onclick = () => {
+                    recordClick('Save Contact', 'save_btn');
+                    downloadVCF(data.name || 'Contact', data.phone || '');
+                };
+
+                profileDone = true;
+                openDoors();
+
+                loadProfileImage(data.profile_img);
+                loadBannerImage(data.banner_img);
+                loadBgImage(data.bg);
+            }, (err) => {
+                console.error("Profile load error:", err);
+                profileDone = true;
+                openDoors();
+            });
+
+            db.collection('card_data').doc('links').onSnapshot(doc => {
+                const linksData = doc.exists ? doc.data() : {};
+                const grid = document.getElementById('iconGrid');
+                grid.innerHTML = '';
+
+                SOCIAL_LINKS.forEach(link => {
+                    const val = linksData[`link_${link.id}_url`]
+                             || linksData[`link_${link.id}_user`]
+                             || linksData[`link_${link.id}`];
+                    const status = linksData[`status_${link.id}`];
+
+                    if (status === true && val && val !== '#') {
+                        const item = document.createElement('a');
+                        item.className = 'icon-item';
+                        item.href      = buildHref(link, val);
+                        item.target    = '_blank';
+                        item.innerHTML = `
+                            <div class="icon-box ${link.bgClass}">
+                                <i class="${link.icon}"></i>
+                            </div>
+                            <div class="icon-label">${link.label}</div>`;
+                        item.addEventListener('click', () =>
+                            recordClick(link.label, 'social_link'));
+                        grid.appendChild(item);
+                    }
+                });
+
+                linksDone = true;
+                openDoors();
+            }, (err) => {
+                console.error("Links load error:", err);
+                linksDone = true;
+                openDoors();
+            });
+        }
+
+        window.addEventListener('load', listenToCardData);
+    </script>
+</body>
+</html>
